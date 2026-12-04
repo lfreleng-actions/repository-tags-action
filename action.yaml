@@ -37,10 +37,10 @@ outputs:
     value: "${{ steps.latest.outputs.numeric_tag }}"
   semantic:
     description: 'Set true if current tag is semantic'
-    value: "${{ steps.semantic-check.outputs.valid }}"
+    value: "${{ steps.classify.outputs.semantic }}"
   calver:
     description: 'Set true if current tag uses calendar versioning'
-    value: "${{ steps.calver-check.outputs.valid }}"
+    value: "${{ steps.classify.outputs.calver }}"
 runs:
   using: 'composite'
   steps:
@@ -169,23 +169,46 @@ runs:
         echo "numeric_tag=${numeric_tag}" >> "$GITHUB_OUTPUT"
 
     # yamllint enable rule:line-length
-    - name: 'Check if tag is semantic'
-      id: 'semantic-check'
+    - name: 'Classify tag format/type'
+      id: 'classify'
       # Do not run if no tag was found
       if: steps.latest.outputs.tag != ''
-      # yamllint disable-line rule:line-length
-      uses: lfreleng-actions/tag-validate-semantic-action@3028568142ad20649481bc395140b5864f8a970b # v0.2.5
-      with:
-        string: "${{ steps.latest.outputs.tag }}"
-
-    - name: 'Check if tag uses calendar versioning'
-      id: 'calver-check'
-      # Do not run if no tag was found
-      if: steps.latest.outputs.tag != ''
-      # yamllint disable-line rule:line-length
-      uses: lfreleng-actions/tag-validate-calver-action@d68c8470a4b99e477ee1a93b94884fdf93b5625e # v0.1.7
-      with:
-        string: "${{ steps.latest.outputs.tag }}"
+      shell: bash
+      env:
+        TAG: ${{ steps.latest.outputs.tag }}
+      run: |
+        # Classify tag format/type
+        # Match in the C locale, so [a-zA-Z] means ASCII letters only
+        LC_ALL=C
+        version="$TAG"
+        # Strip one leading v/V prefix
+        if [[ "$version" == [vV]* ]]; then
+          version="${version:1}"
+        fi
+        # Semantic Versioning 2.0.0, as POSIX ERE: https://semver.org/
+        num='(0|[1-9][0-9]*)'
+        pre_id='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
+        build_id='[0-9a-zA-Z-]+'
+        semver_re="^${num}\.${num}\.${num}"
+        semver_re+="(-${pre_id}(\.${pre_id})*)?"
+        semver_re+="(\+${build_id}(\.${build_id})*)?$"
+        # Calendar Versioning: 2 or 4 digit year, 1 or 2 digit second
+        # segment, optional numeric micro, then optional alphanumeric
+        # modifiers each preceded by '.', '-' or '_'
+        calver_re='^([0-9]{2}|[0-9]{4})\.[0-9]{1,2}'
+        calver_re+='(\.[0-9]+)?([._-][0-9A-Za-z]+)*$'
+        semantic='false'
+        calver='false'
+        # The patterns must stay unquoted on the right of '=~'
+        if [[ "$version" =~ $semver_re ]]; then
+          semantic='true'
+        fi
+        if [[ "$version" =~ $calver_re ]]; then
+          calver='true'
+        fi
+        echo "Semantic: ${semantic} / CalVer: ${calver}"
+        echo "semantic=${semantic}" >> "$GITHUB_OUTPUT"
+        echo "calver=${calver}" >> "$GITHUB_OUTPUT"
 
     - name: 'Report tag format/type'
       # Do not run if no tag was found
@@ -194,10 +217,10 @@ runs:
       # yamllint disable rule:line-length
       run: |
         # Report tag format/type
-        if [ "${STEPS_SEMANTIC_CHECK_OUTPUTS_VALID}" = 'true' ]; then
+        if [ "${STEPS_CLASSIFY_OUTPUTS_SEMANTIC}" = 'true' ]; then
           echo 'Current/latest repository tag is semantic ✅' >> "$GITHUB_STEP_SUMMARY"
           echo 'Current/latest repository tag is semantic ✅'
-        elif [ "${STEPS_CALVER_CHECK_OUTPUTS_VALID}" = 'true' ]; then
+        elif [ "${STEPS_CLASSIFY_OUTPUTS_CALVER}" = 'true' ]; then
           echo 'Current/latest repository tag uses calver ✅' >> "$GITHUB_STEP_SUMMARY"
           echo 'Current/latest repository tag uses calver ✅'
         else
@@ -205,5 +228,5 @@ runs:
           echo 'Could not identify tag format/type ⚠️'
         fi
       env:
-        STEPS_SEMANTIC_CHECK_OUTPUTS_VALID: ${{ steps.semantic-check.outputs.valid }}
-        STEPS_CALVER_CHECK_OUTPUTS_VALID: ${{ steps.calver-check.outputs.valid }}
+        STEPS_CLASSIFY_OUTPUTS_SEMANTIC: ${{ steps.classify.outputs.semantic }}
+        STEPS_CLASSIFY_OUTPUTS_CALVER: ${{ steps.classify.outputs.calver }}
