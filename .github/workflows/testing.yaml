@@ -78,6 +78,30 @@ jobs:
             echo 'Expected: 2'
             errors='true'
           fi
+          if [ "${STEPS_SEMVER_OUTPUTS_SEMANTIC}" != 'true' ]; then
+            echo 'Error: semantic tag not classified as semantic ❌'
+            echo "Returned: ${STEPS_SEMVER_OUTPUTS_SEMANTIC}"
+            echo 'Expected: true'
+            errors='true'
+          fi
+          if [ "${STEPS_SEMVER_OUTPUTS_CALVER}" != 'false' ]; then
+            echo 'Error: semantic tag classified as calver ❌'
+            echo "Returned: ${STEPS_SEMVER_OUTPUTS_CALVER}"
+            echo 'Expected: false'
+            errors='true'
+          fi
+          if [ "${STEPS_CALVER_OUTPUTS_SEMANTIC}" != 'false' ]; then
+            echo 'Error: calver tag classified as semantic ❌'
+            echo "Returned: ${STEPS_CALVER_OUTPUTS_SEMANTIC}"
+            echo 'Expected: false'
+            errors='true'
+          fi
+          if [ "${STEPS_CALVER_OUTPUTS_CALVER}" != 'true' ]; then
+            echo 'Error: calver tag not classified as calver ❌'
+            echo "Returned: ${STEPS_CALVER_OUTPUTS_CALVER}"
+            echo 'Expected: true'
+            errors='true'
+          fi
 
           # Default inputs: this repository's tags change over time, so
           # check the outputs' consistency rather than exact values.
@@ -139,6 +163,10 @@ jobs:
           STEPS_SEMVER_OUTPUTS_TAG_COUNT: ${{ steps.semver.outputs.tag_count }}
           STEPS_CALVER_OUTPUTS_TAG: ${{ steps.calver.outputs.tag }}
           STEPS_CALVER_OUTPUTS_TAG_COUNT: ${{ steps.calver.outputs.tag_count }}
+          STEPS_SEMVER_OUTPUTS_SEMANTIC: ${{ steps.semver.outputs.semantic }}
+          STEPS_SEMVER_OUTPUTS_CALVER: ${{ steps.semver.outputs.calver }}
+          STEPS_CALVER_OUTPUTS_SEMANTIC: ${{ steps.calver.outputs.semantic }}
+          STEPS_CALVER_OUTPUTS_CALVER: ${{ steps.calver.outputs.calver }}
           STEPS_LOCAL_OUTPUTS_TAG: ${{ steps.test-local.outputs.tag }}
           # yamllint disable-line rule:line-length
           STEPS_LOCAL_OUTPUTS_TAG_COUNT: ${{ steps.test-local.outputs.tag_count }}

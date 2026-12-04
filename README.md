@@ -64,3 +64,11 @@ tags of the same name that point elsewhere. Without `--force`, such a conflict
 fails the fetch with `would clobber existing tag`. This can happen on a tag
 push with older `actions/checkout` releases or in a reused workspace. Local
 tags absent from the remote stay in place.
+
+An inline bash step sets the `semantic` and `calver` outputs. It strips one
+leading `v` or `V` from the tag, then matches the rest against two POSIX
+extended regular expressions in the C locale: one for
+[Semantic Versioning 2.0.0](https://semver.org/), and one for calendar
+versioning (a two or four digit year, a one or two digit second segment, an
+optional numeric micro segment, then optional alphanumeric modifiers each
+preceded by `.`, `-` or `_`). A tag can match both.
